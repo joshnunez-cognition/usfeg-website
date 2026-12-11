@@ -8,6 +8,7 @@ import Conference from './pages/Conference'
 import WhyUsFeg from './pages/WhyUsFeg'
 import Partners from './pages/Partners'
 import TeamGleason from './pages/TeamGleason'
+import Bullpen from './pages/Bullpen'
 
 function NotFound() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
+        <Route path="/bullpen" element={<Bullpen />} />
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
           <Route path="/about-us" element={<About />} />
