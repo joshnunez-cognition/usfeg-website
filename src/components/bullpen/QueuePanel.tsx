@@ -1,4 +1,5 @@
 import type { CallArchetype, ProspectCall, ProspectMood } from '../../data/bullpenCalls'
+import { BoltIcon, PhoneIcon } from './icons'
 
 interface QueuePanelProps {
   current: ProspectCall
@@ -99,8 +100,9 @@ export function QueuePanel({
 
         {/* Fun stat & archetype row */}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="rounded-md bg-slate-900/90 px-2 py-1 text-[11px] font-medium text-slate-300 ring-1 ring-slate-700/80">
-            ⚡ {current.funStat}
+          <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-1 text-[11px] font-medium text-slate-300 ring-1 ring-slate-700/80">
+            <BoltIcon className="h-3 w-3 text-amber-300" />
+            {current.funStat}
           </span>
           {archBadge && (
             <span
@@ -117,7 +119,7 @@ export function QueuePanel({
           onClick={onDial}
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-cyan-400 py-3.5 text-base font-black tracking-wider text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.45)] transition active:scale-[0.98] hover:brightness-110"
         >
-          <span className="text-lg">📞</span>
+          <PhoneIcon className="h-5 w-5" />
           <span>DIAL {current.name.split(' ')[0].toUpperCase()}</span>
         </button>
       </div>

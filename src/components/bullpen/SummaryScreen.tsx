@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { BellIcon, BoltIcon, PhoneIcon, TrophyIcon } from './icons'
 
 interface SummaryScreenProps {
   score: number
@@ -54,7 +55,8 @@ export function SummaryScreen({
 
         {isNewHighScore && (
           <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-black tracking-wider text-slate-950 shadow-lg">
-            🏆 NEW HIGH SCORE!
+            <TrophyIcon className="h-3.5 w-3.5" />
+            NEW HIGH SCORE!
           </div>
         )}
 
@@ -81,8 +83,9 @@ export function SummaryScreen({
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Meetings Booked
             </div>
-            <div className="mt-0.5 font-mono text-2xl font-black text-amber-300">
-              🔔 {meetingsBooked}
+            <div className="mt-0.5 flex items-center justify-center gap-1.5 font-mono text-2xl font-black text-amber-300">
+              <BellIcon className="h-5 w-5" />
+              {meetingsBooked}
             </div>
           </div>
 
@@ -99,8 +102,9 @@ export function SummaryScreen({
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Quick Draws
             </div>
-            <div className="mt-0.5 font-mono text-xl font-black text-emerald-300">
-              ⚡ {quickDraws}
+            <div className="mt-0.5 flex items-center justify-center gap-1 font-mono text-xl font-black text-emerald-300">
+              <BoltIcon className="h-4 w-4" />
+              {quickDraws}
             </div>
           </div>
 
@@ -119,7 +123,7 @@ export function SummaryScreen({
           onClick={onRestart}
           className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-cyan-400 py-3.5 text-base font-black tracking-wider text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.45)] transition active:scale-[0.98] hover:brightness-110"
         >
-          <span>📞</span>
+          <PhoneIcon className="h-5 w-5" />
           <span>DIAL AGAIN</span>
         </button>
 

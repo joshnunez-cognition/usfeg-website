@@ -2,6 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BullpenScene, type SceneReaction } from '../components/bullpen/BullpenScene'
 import { CallOverlay, type CallResolution } from '../components/bullpen/CallOverlay'
 import { HudBar } from '../components/bullpen/HudBar'
+import {
+  BellIcon,
+  BoltIcon,
+  ClockIcon,
+  MicIcon,
+  PhoneIcon,
+  TrophyIcon,
+  VolumeOffIcon,
+  VolumeOnIcon,
+} from '../components/bullpen/icons'
 import { QueuePanel } from '../components/bullpen/QueuePanel'
 import { bullpenAudio } from '../components/bullpen/sound'
 import { SummaryScreen } from '../components/bullpen/SummaryScreen'
@@ -123,6 +133,8 @@ export default function Bullpen() {
   const secondsLeftRef = useRef(secondsLeft)
   const callStateRef = useRef(callState)
   const modeRef = useRef(mode)
+  const shiftEndedRef = useRef(false)
+  const stageResolvedRef = useRef(false)
 
   useEffect(() => {
     scoreRef.current = score
@@ -171,6 +183,8 @@ export default function Bullpen() {
   )
 
   const finishShift = useCallback(() => {
+    if (shiftEndedRef.current) return
+    shiftEndedRef.current = true
     clearPendingTimers()
     bullpenAudio.playShiftEnd()
 
@@ -218,6 +232,7 @@ export default function Bullpen() {
       }
       const mult = getPhaseTimerMultiplier(getShiftPhase(secondsLeftRef.current))
       const duration = Math.max(4.5, Number((stage.baseTimerSec * mult).toFixed(1)))
+      stageResolvedRef.current = false
       setStageIndex(idx)
       setDisplayedOptions(shuffleOptions(stage.options))
       setCallMaxTime(duration)
@@ -246,6 +261,8 @@ export default function Bullpen() {
 
   const startShift = useCallback(() => {
     clearPendingTimers()
+    shiftEndedRef.current = false
+    stageResolvedRef.current = false
     const freshQueue = buildInitialQueue()
     recentIdsRef.current = freshQueue.map((q) => q.id)
     setQueue(freshQueue)
@@ -270,9 +287,15 @@ export default function Bullpen() {
 
   const resolveOption = useCallback(
     (option: ResponseOption | null, timedOut = false) => {
-      if (callStateRef.current !== 'active' || !currentProspect || !currentStage) {
+      if (
+        stageResolvedRef.current ||
+        callStateRef.current !== 'active' ||
+        !currentProspect ||
+        !currentStage
+      ) {
         return
       }
+      stageResolvedRef.current = true
       clearPendingTimers()
       setCallState('resolving')
       setTotalAttempts((n) => n + 1)
@@ -303,7 +326,7 @@ export default function Bullpen() {
             setFlowMeter(0)
             setFlowTimeLeft(FLOW_STATE_DURATION_SEC)
             bullpenAudio.playFlowState()
-            spawnPopup('⚡ FLOW STATE 2X!', 'gold')
+            spawnPopup('FLOW STATE 2X!', 'gold')
           } else {
             setFlowMeter(nextMeter)
           }
@@ -313,13 +336,13 @@ export default function Bullpen() {
           setMeetingsBooked((n) => n + 1)
           bullpenAudio.playGong()
           triggerReaction('gong', 1400)
-          spawnPopup(`+${earned.toLocaleString()} 🔔 BOOKED!`, 'gold')
+          spawnPopup(`+${earned.toLocaleString()} GONG! BOOKED!`, 'gold')
         } else {
           if (isQuickDraw) bullpenAudio.playQuickDraw()
           else bullpenAudio.playCorrect(nextStreak)
           triggerReaction('streak', 900)
           spawnPopup(
-            `+${earned.toLocaleString()}${isQuickDraw ? ' ⚡ QUICK DRAW' : ''}`,
+            `+${earned.toLocaleString()}${isQuickDraw ? ' QUICK DRAW' : ''}`,
             'good',
           )
         }
@@ -417,38 +440,53 @@ export default function Bullpen() {
     resetTranscript()
   }, [callState, stageIndex, currentProspect?.id, resetTranscript])
 
-  // Shift countdown & Flow State countdown (100ms tick)
+  // Shift countdown & Flow State countdown (100ms tick, wall-clock drift-free)
+  const finishShiftRef = useRef(finishShift)
+  const resolveOptionRef = useRef(resolveOption)
+  useEffect(() => {
+    finishShiftRef.current = finishShift
+    resolveOptionRef.current = resolveOption
+  }, [finishShift, resolveOption])
+
   useEffect(() => {
     if (mode !== 'playing') return
+    let lastTick = performance.now()
+    let remaining = SHIFT_DURATION_SEC
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        const next = Math.max(0, Number((prev - 0.1).toFixed(1)))
-        if (next <= 0) {
-          window.setTimeout(() => finishShift(), 0)
-        }
-        return next
-      })
+      const now = performance.now()
+      const dt = (now - lastTick) / 1000
+      lastTick = now
+      remaining = Math.max(0, remaining - dt)
+      setSecondsLeft(Number(remaining.toFixed(1)))
       setFlowTimeLeft((prev) =>
-        prev > 0 ? Math.max(0, Number((prev - 0.1).toFixed(1))) : 0,
+        prev > 0 ? Math.max(0, Number((prev - dt).toFixed(1))) : 0,
       )
+      if (remaining <= 0) {
+        window.clearInterval(id)
+        finishShiftRef.current()
+      }
     }, 100)
     return () => window.clearInterval(id)
-  }, [mode, finishShift])
+  }, [mode])
 
-  // Active call countdown (50ms tick)
+  // Active call countdown (50ms tick, wall-clock drift-free)
   useEffect(() => {
     if (mode !== 'playing' || callState !== 'active') return
+    let lastTick = performance.now()
+    let remaining = callMaxTime
     const id = window.setInterval(() => {
-      setCallTimeLeft((prev) => {
-        const next = Math.max(0, Number((prev - 0.05).toFixed(2)))
-        if (next <= 0) {
-          window.setTimeout(() => resolveOption(null, true), 0)
-        }
-        return next
-      })
+      const now = performance.now()
+      const dt = (now - lastTick) / 1000
+      lastTick = now
+      remaining = Math.max(0, remaining - dt)
+      setCallTimeLeft(Number(remaining.toFixed(2)))
+      if (remaining <= 0) {
+        window.clearInterval(id)
+        resolveOptionRef.current(null, true)
+      }
     }, 50)
     return () => window.clearInterval(id)
-  }, [mode, callState, resolveOption])
+  }, [mode, callState, callMaxTime, stageIndex])
 
   // Keyboard shortcuts for desktop playability
   useEffect(() => {
@@ -537,41 +575,41 @@ export default function Bullpen() {
           ))}
         </div>
 
-        {/* TITLE SCREEN */}
+        {/* TITLE SCREEN — centered between top gong and bottom player desk */}
         {mode === 'title' && (
-          <div className="relative z-30 flex flex-1 flex-col items-center justify-between px-5 py-10">
-            <div className="mt-10 text-center">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-950/80 px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-cyan-300 backdrop-blur-sm">
+          <div className="relative z-30 flex flex-1 flex-col items-center justify-center gap-4 px-5 pb-28 pt-24">
+            <div className="text-center">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-950/85 px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-cyan-300 backdrop-blur-sm">
                 SDR COLD-CALL ARCADE
               </span>
-              <h1 className="mt-3 text-4xl font-black tracking-tight text-white drop-shadow-[0_4px_20px_rgba(34,211,238,0.35)]">
+              <h1 className="mt-2 text-4xl font-black tracking-tight text-white drop-shadow-[0_4px_20px_rgba(34,211,238,0.35)]">
                 THE BULLPEN
               </h1>
-              <p className="mx-auto mt-2 max-w-xs text-sm font-medium text-slate-300">
+              <p className="mx-auto mt-1.5 max-w-xs text-xs font-medium text-slate-300">
                 Pitch <span className="font-bold text-cyan-300">Devin</span> on the
                 phones. Handle objections fast, stack combos, and ring the gong.
               </p>
             </div>
 
-            <div className="w-full rounded-3xl border border-slate-700/80 bg-slate-950/90 p-5 shadow-2xl backdrop-blur-md">
+            <div className="w-full rounded-3xl border border-slate-700/80 bg-slate-950/90 p-4 shadow-2xl backdrop-blur-md">
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-slate-900/90 p-2.5 ring-1 ring-slate-800">
-                  <div className="text-lg">⏱️</div>
-                  <div className="mt-0.5 text-[11px] font-bold text-white">
+                <div className="flex flex-col items-center rounded-xl bg-slate-900/90 p-2 ring-1 ring-slate-800">
+                  <ClockIcon className="h-4 w-4 text-cyan-300" />
+                  <div className="mt-1 text-[11px] font-bold text-white">
                     3:00 Shift
                   </div>
                   <div className="text-[10px] text-slate-400">Escalating pace</div>
                 </div>
-                <div className="rounded-xl bg-slate-900/90 p-2.5 ring-1 ring-slate-800">
-                  <div className="text-lg">🎙️</div>
-                  <div className="mt-0.5 text-[11px] font-bold text-white">
+                <div className="flex flex-col items-center rounded-xl bg-slate-900/90 p-2 ring-1 ring-slate-800">
+                  <MicIcon className="h-4 w-4 text-emerald-300" />
+                  <div className="mt-1 text-[11px] font-bold text-white">
                     Voice + Tap
                   </div>
                   <div className="text-[10px] text-slate-400">Speak cues aloud</div>
                 </div>
-                <div className="rounded-xl bg-slate-900/90 p-2.5 ring-1 ring-slate-800">
-                  <div className="text-lg">⚡</div>
-                  <div className="mt-0.5 text-[11px] font-bold text-white">
+                <div className="flex flex-col items-center rounded-xl bg-slate-900/90 p-2 ring-1 ring-slate-800">
+                  <BoltIcon className="h-4 w-4 text-amber-300" />
+                  <div className="mt-1 text-[11px] font-bold text-white">
                     Flow State
                   </div>
                   <div className="text-[10px] text-slate-400">5x combo · 2x pts</div>
@@ -579,16 +617,18 @@ export default function Bullpen() {
               </div>
 
               {highScore > 0 && (
-                <div className="mt-3 flex items-center justify-center gap-3 rounded-xl bg-slate-900/70 px-3 py-2 text-xs font-semibold text-slate-300 ring-1 ring-amber-500/20">
-                  <span>
-                    🏆 Best:{' '}
+                <div className="mt-2.5 flex items-center justify-center gap-3 rounded-xl bg-slate-900/70 px-3 py-1.5 text-xs font-semibold text-slate-300 ring-1 ring-amber-500/20">
+                  <span className="inline-flex items-center gap-1">
+                    <TrophyIcon className="h-3.5 w-3.5 text-amber-300" />
+                    Best:{' '}
                     <span className="font-mono font-bold text-amber-300">
                       {highScore.toLocaleString()}
                     </span>
                   </span>
                   <span>·</span>
-                  <span>
-                    🔔 Meetings:{' '}
+                  <span className="inline-flex items-center gap-1">
+                    <BellIcon className="h-3.5 w-3.5 text-emerald-300" />
+                    Meetings:{' '}
                     <span className="font-mono font-bold text-emerald-300">
                       {bestMeetings}
                     </span>
@@ -599,30 +639,36 @@ export default function Bullpen() {
               <button
                 type="button"
                 onClick={startShift}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-cyan-400 py-4 text-base font-black tracking-wider text-slate-950 shadow-[0_0_28px_rgba(16,185,129,0.5)] transition active:scale-[0.98] hover:brightness-110"
+                className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-cyan-400 py-3.5 text-base font-black tracking-wider text-slate-950 shadow-[0_0_28px_rgba(16,185,129,0.5)] transition active:scale-[0.98] hover:brightness-110"
               >
-                <span>📞</span>
+                <PhoneIcon className="h-5 w-5" />
                 <span>START SHIFT</span>
               </button>
 
-              <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+              <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
                 <button
                   type="button"
                   onClick={handleToggleMic}
-                  className="font-semibold hover:text-white"
+                  className="inline-flex items-center gap-1 font-semibold hover:text-white"
                 >
+                  <MicIcon className="h-3.5 w-3.5" />
                   {micStatus === 'unsupported'
-                    ? '🎙️ Mic unsupported (Tap mode)'
+                    ? 'Mic unsupported (Tap)'
                     : micEnabled
-                      ? '🎙️ Voice input: ON'
-                      : '🎙️ Voice input: OFF (Tap)'}
+                      ? 'Voice input: ON'
+                      : 'Voice input: OFF (Tap)'}
                 </button>
                 <button
                   type="button"
                   onClick={handleToggleMute}
-                  className="font-semibold hover:text-white"
+                  className="inline-flex items-center gap-1 font-semibold hover:text-white"
                 >
-                  {muted ? '🔇 Sound: OFF' : '🔊 Sound: ON'}
+                  {muted ? (
+                    <VolumeOffIcon className="h-3.5 w-3.5" />
+                  ) : (
+                    <VolumeOnIcon className="h-3.5 w-3.5" />
+                  )}
+                  {muted ? 'Sound: OFF' : 'Sound: ON'}
                 </button>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { FLOW_METER_MAX, getPhaseLabel, type ShiftPhase } from '../../data/bullpenCalls'
+import { BellIcon, VolumeOffIcon, VolumeOnIcon } from './icons'
 import type { MicStatus } from './useVoiceRecognition'
 
 interface HudBarProps {
@@ -122,9 +123,13 @@ export function HudBar({
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Unmute sound' : 'Mute sound'}
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-xs text-slate-300 transition hover:border-slate-500"
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-slate-300 transition hover:border-slate-500"
           >
-            {muted ? '🔇' : '🔊'}
+            {muted ? (
+              <VolumeOffIcon className="h-3.5 w-3.5" />
+            ) : (
+              <VolumeOnIcon className="h-3.5 w-3.5" />
+            )}
           </button>
         </div>
       </div>
@@ -132,7 +137,7 @@ export function HudBar({
       {/* Row 2: Meetings, Combo Multiplier, Flow Meter */}
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-1 rounded bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-amber-300 ring-1 ring-amber-500/30">
-          <span>🔔</span>
+          <BellIcon className="h-3 w-3" />
           <span className="font-mono tabular-nums">{meetingsBooked}</span>
         </div>
 

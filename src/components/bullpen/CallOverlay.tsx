@@ -3,6 +3,7 @@ import type {
   ProspectCall,
   ResponseOption,
 } from '../../data/bullpenCalls'
+import { BoltIcon, PhoneIcon } from './icons'
 import type { MicStatus } from './useVoiceRecognition'
 
 export interface CallResolution {
@@ -114,8 +115,8 @@ export function CallOverlay({
         {/* Ringing state */}
         {ringing ? (
           <div className="my-5 flex flex-col items-center gap-2 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/20 text-2xl ring-2 ring-emerald-400/60">
-              📞
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300 ring-2 ring-emerald-400/60">
+              <PhoneIcon className="h-6 w-6" />
             </div>
             <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">
               Connecting...
@@ -148,16 +149,17 @@ export function CallOverlay({
                 <div className="flex items-center justify-between gap-2">
                   <span className="uppercase tracking-wider">
                     {resolution.booked
-                      ? '🔔 MEETING BOOKED!'
+                      ? 'GONG! MEETING BOOKED!'
                       : resolution.outcome === 'correct'
-                        ? '✓ OBJECTION HANDLED!'
+                        ? 'OBJECTION HANDLED!'
                         : resolution.outcome === 'timeout'
-                          ? '📵 TIMED OUT — HANG-UP!'
-                          : '📵 PROSPECT HUNG UP!'}
+                          ? 'TIMED OUT — HANG-UP!'
+                          : 'PROSPECT HUNG UP!'}
                   </span>
                   {resolution.quickDraw && (
-                    <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
-                      ⚡ QUICK DRAW
+                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
+                      <BoltIcon className="h-3 w-3" />
+                      QUICK DRAW
                     </span>
                   )}
                 </div>

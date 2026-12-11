@@ -43,7 +43,7 @@ const SCREEN_TINTS = [
   'rgba(251, 191, 36, 0.45)',
 ]
 
-const CHEER_TEXTS = ['NICE!', 'LFG!', '🔥', 'BOOM!', 'YES!', 'GONG!', 'SHIP IT']
+const CHEER_TEXTS = ['NICE!', 'LFG!', 'HOT!', 'BOOM!', 'YES!', 'GONG!', 'SHIP IT']
 
 // 3 columns x 6 rows deep = 18 desks; center-bottom (row 5, col 1) is the player's desk
 const DESKS: DeskConfig[] = Array.from({ length: 18 }, (_, i) => {
